@@ -1,0 +1,16 @@
+# Secrets (.env.example stays versioned)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

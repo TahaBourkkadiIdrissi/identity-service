@@ -1,0 +1,94 @@
+# Needs the "REST Client" extension (humao.rest-client) in VS Code.
+# Start the stack first: docker compose up --build -d
+# Then click "Send Request" above each request, from top to bottom.
+
+@baseUrl = http://localhost:8080
+@email = taha@example.com
+@password = S3cure-Passw0rd
+
+### Health of the API, PostgreSQL and Redis -> 200
+GET {{baseUrl}}/health
+
+### Signup -> 201 (409 if this email already exists)
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+### Signup again with the same email -> 409
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+### Signup with an invalid email and a short password -> 422
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+    "email": "not-an-email",
+    "password": "1234"
+}
+
+### Login with a wrong password -> 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{email}}",
+    "password": "wrong-password"
+}
+
+### Login -> 200 (the token is reused by the requests below)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+### Current user -> 200
+GET {{baseUrl}}/auth/current
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Current user without a token -> 401
+GET {{baseUrl}}/auth/current
+
+### Current user with a forged token -> 401
+GET {{baseUrl}}/auth/current
+Authorization: Bearer not.a.token
+
+### Logout: the token is revoked in Redis -> 204
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Current user after logout -> 401
+GET {{baseUrl}}/auth/current
+Authorization: Bearer {{login.response.body.access_token}}
+
+### Brute force: 401 five times, then 429 (send it 6 times)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "email": "bruteforce@example.com",
+    "password": "wrong-password"
+}
+
+### Signup with a blacklisted email -> 403
+# First run: docker compose exec redis redis-cli SADD auth:blacklisted_emails spam@example.com
+POST {{baseUrl}}/auth/signup
+Content-Type: application/json
+
+{
+    "email": "spam@example.com",
+    "password": "{{password}}"
+}
